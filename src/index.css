@@ -591,3 +591,19 @@ body, .site-shell, .signin-page, .dashboard { background: #ffffff; color: #17255
   .story-image-wrap { max-width: 310px; height: 225px; }
   .booking-image { height: 190px; }
 }
+@media (min-width: 1001px) {
+  .hero-art { height: 520px; }
+}
+@media (min-width: 701px) {
+  .booking-section { grid-template-columns: .9fr 1.1fr; gap: 52px; }
+  .story-image-wrap { max-width: 410px; height: 340px; }
+  .booking-image { width: min(100%, 440px); height: 280px; margin: 28px auto 0; }
+}
+.hero-image { object-position: center center; }
+.story-image, .booking-image { object-position: center center; }
+.story-image-wrap, .booking-image { margin-left: auto; margin-right: auto; }
+@media (max-width: 700px) {
+  .hero-art { height: 400px; }
+  .story-image-wrap { max-width: 360px; height: 270px; }
+  .booking-image { width: min(100%, 440px); height: 230px; }
+}
