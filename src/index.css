@@ -607,3 +607,39 @@ body, .site-shell, .signin-page, .dashboard { background: #ffffff; color: #17255
   .story-image-wrap { max-width: 360px; height: 270px; }
   .booking-image { width: min(100%, 440px); height: 230px; }
 }
+
+.service-card,
+.service-card-2,
+.service-card-3,
+.service-admin-card,
+.service-admin-card.service-card-2,
+.service-admin-card.service-card-3 {
+  border: 1px solid #6366a8;
+  background: #312e81;
+  color: #ffffff;
+}
+.service-card-2,
+.service-admin-card.service-card-2 { background: #3730a3; }
+.service-card-3,
+.service-admin-card.service-card-3 { background: #2e1065; }
+.service-card .service-number,
+.service-admin-card .service-number { color: #e0e7ff; font-weight: 700; }
+.service-card .service-icon { color: #312e81; background: #ffffff; }
+.service-card h3,
+.service-admin-card h2 { color: #ffffff; font-weight: 700; }
+.service-card > p,
+.service-admin-card > p { color: #e0e7ff; font-weight: 500; }
+.service-bottom strong,
+.service-admin-bottom > strong { color: #ffffff; font-weight: 700; }
+.service-bottom a { color: #ffffff; font-weight: 700; }
+.service-bottom a span { color: #bfdbfe; }
+.service-admin-bottom strong small { color: #e0e7ff; }
+.service-admin-card .status-tag.status-confirmed { color: #172554; background: #dbeafe; font-weight: 700; }
+.service-admin-card .status-tag.status-cancelled { color: #ffffff; background: #6d28d9; font-weight: 700; }
+.service-admin-card .text-button {
+  border-color: #c7d2fe;
+  color: #312e81;
+  background: #ffffff;
+  font-weight: 700;
+}
+.service-admin-card .text-button:hover { background: #e0e7ff; }

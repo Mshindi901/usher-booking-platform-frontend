@@ -307,15 +307,29 @@ function Dashboard({ role, session }) {
         setUsers(result)
       } else if (role === "owner") {
         const statuses = ["pending", "under_review", "quoted", "confirmed", "cancelled", "rejected", "completed"]
-        const [serviceList, staffList, ...bookingLists] = await Promise.all([
+        const [serviceResult, staffResult, ...bookingResults] = await Promise.allSettled([
           fetchList("/services"),
           fetchList("/ushers"),
           ...statuses.map((status) => fetchList("/booking/status", { params: { q: { status } } })),
         ])
-        setError("")
-        setPackages(serviceList)
-        setUshers(staffList)
+        const errors = []
+        if (serviceResult.status === "fulfilled") {
+          setPackages(serviceResult.value)
+        } else {
+          errors.push(`Services: ${getMessage(serviceResult.reason)}`)
+        }
+        if (staffResult.status === "fulfilled") {
+          setUshers(staffResult.value)
+        } else {
+          errors.push(`Team: ${getMessage(staffResult.reason)}`)
+        }
+        const bookingLists = bookingResults.map((result, index) => {
+          if (result.status === "fulfilled") return result.value
+          errors.push(`Bookings (${statuses[index]}): ${getMessage(result.reason)}`)
+          return []
+        })
         setBookings([...new Map(bookingLists.flat().map((booking) => [booking.id, booking])).values()])
+        setError(errors.join(" · "))
       } else {
         const ownUsher = await api.get("/ushers/me")
         setError("")
