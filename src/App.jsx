@@ -668,6 +668,7 @@ function BookingsSection({ bookings, ushers, packages, onStatus, onReload, onNot
   const [assignments, setAssignments] = useState({})
   const [assignedUshers, setAssignedUshers] = useState({})
   const [expandedBooking, setExpandedBooking] = useState("")
+  const [openBookingId, setOpenBookingId] = useState("")
   const [notes, setNotes] = useState({})
   const [quoteAmounts, setQuoteAmounts] = useState({})
   const [filters, setFilters] = useState({ status: "", date: "", packageId: "", phone: "" })
@@ -764,11 +765,13 @@ function BookingsSection({ bookings, ushers, packages, onStatus, onReload, onNot
       const status = booking.status || "pending"
       const statusLabel = status.replaceAll("_", " ")
       const eventDate = new Date(booking.event_date)
+      const detailsOpen = openBookingId === booking.id
       return <article className={`booking-card booking-${status}`} key={booking.id}>
         <div className="booking-datebox"><strong>{eventDate.getDate()}</strong><small>{eventDate.toLocaleDateString("en-KE", { month: "short" })}</small><span>{eventDate.getFullYear()}</span></div>
         <div className="booking-card-content">
-          <div className="booking-card-header"><div><span className="booking-reference">EVENT REQUEST</span><h3>{booking.event_name}</h3></div><span className={`status-tag status-${status}`}>{statusLabel}</span></div>
+          <div className="booking-card-header"><div><span className="booking-reference">EVENT REQUEST</span><h3>{booking.event_name}</h3></div><div className="booking-header-actions"><span className={`status-tag status-${status}`}>{statusLabel}</span><button type="button" className="booking-details-toggle" aria-expanded={detailsOpen} aria-controls={`booking-details-${booking.id}`} onClick={() => setOpenBookingId(detailsOpen ? "" : booking.id)}>{detailsOpen ? "Hide details" : "View details"}<span aria-hidden="true">{detailsOpen ? "−" : "+"}</span></button></div></div>
           <p className="booking-venue">{booking.venue}</p>
+          {detailsOpen && <div className="booking-details" id={`booking-details-${booking.id}`}>
           <div className="booking-client"><div><small>CLIENT</small><strong>{booking.client?.name || "Client"}</strong></div>{booking.client?.phone ? <a href={`tel:${booking.client.phone}`}>{booking.client.phone}<span>Call client</span></a> : <span className="booking-no-contact">No phone provided</span>}</div>
           <div className="booking-facts">
             <span><small>Event date & time</small><strong>{displayDate(booking.event_date)} · {booking.start_time}–{booking.end_time}</strong></span>
@@ -785,6 +788,7 @@ function BookingsSection({ bookings, ushers, packages, onStatus, onReload, onNot
           </div>
           {expandedBooking === booking.id && <p className="assigned-people">{assignedUshers[booking.id]?.length ? `Assigned: ${assignedUshers[booking.id].join(", ")}` : "No ushers assigned to this booking yet."}</p>}
           <div className="booking-notes"><label>Owner notes<textarea rows="2" value={notes[booking.id] ?? booking.admin_notes ?? ""} onChange={(event) => setNotes((current) => ({ ...current, [booking.id]: event.target.value }))} placeholder="Add internal notes for your team" /></label><button type="button" className="button button-small" disabled={savingNotesId === booking.id} onClick={() => saveNotes(booking)}>{savingNotesId === booking.id ? "Saving…" : "Save notes"}</button></div>
+          </div>}
         </div>
       </article>
     })}</div> : <EmptyState title="No booking requests found" text="Adjust your filters or check again when clients send a new request." />}
