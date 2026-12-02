@@ -289,6 +289,13 @@ function Dashboard({ role, session }) {
   const [error, setError] = useState("")
   const [showForm, setShowForm] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [serviceActivity, setServiceActivity] = useState("all")
+  const [teamActivity, setTeamActivity] = useState("all")
+  const [editingPackage, setEditingPackage] = useState(null)
+  const [editingUser, setEditingUser] = useState(null)
+  const [newUserRole, setNewUserRole] = useState("owner")
+  const [busyPackageId, setBusyPackageId] = useState("")
+  const [busyUserId, setBusyUserId] = useState("")
   const [form, setForm] = useState({ first_name: "", last_name: "", email: "", phone: "", password: "", name: "", description: "", base_price: "" })
 
   const navItems = useMemo(() => {
@@ -307,11 +314,16 @@ function Dashboard({ role, session }) {
         setUsers(result)
       } else if (role === "owner") {
         const statuses = ["pending", "under_review", "quoted", "confirmed", "cancelled", "rejected", "completed"]
-        const [serviceResult, staffResult, ...bookingResults] = await Promise.allSettled([
-          fetchList("/services"),
-          fetchList("/ushers"),
-          ...statuses.map((status) => fetchList("/booking/status", { params: { q: { status } } })),
-        ])
+        const loadTeam = ["overview", "bookings", "team"].includes(activeTab)
+        const loadBookings = ["overview", "bookings"].includes(activeTab)
+        const requests = [
+          fetchList(activeTab === "services" && serviceActivity !== "all" ? "/services/activity" : "/services",
+            activeTab === "services" && serviceActivity !== "all" ? { params: { status: serviceActivity } } : undefined),
+          loadTeam ? fetchList(activeTab === "team" && teamActivity !== "all" ? "/ushers/active" : "/ushers",
+            activeTab === "team" && teamActivity !== "all" ? { params: { active: teamActivity } } : undefined) : Promise.resolve([]),
+          ...(loadBookings ? statuses.map((status) => fetchList("/booking/status", { params: { status } })) : []),
+        ]
+        const [serviceResult, staffResult, ...bookingResults] = await Promise.allSettled(requests)
         const errors = []
         if (serviceResult.status === "fulfilled") {
           setPackages(serviceResult.value)
@@ -328,7 +340,9 @@ function Dashboard({ role, session }) {
           errors.push(`Bookings (${statuses[index]}): ${getMessage(result.reason)}`)
           return []
         })
-        setBookings([...new Map(bookingLists.flat().map((booking) => [booking.id, booking])).values()])
+        if (loadBookings) {
+          setBookings([...new Map(bookingLists.flat().map((booking) => [booking.id, booking])).values()])
+        }
         setError(errors.join(" · "))
       } else {
         const ownUsher = await api.get("/ushers/me")
@@ -341,7 +355,7 @@ function Dashboard({ role, session }) {
     } finally {
       setLoading(false)
     }
-  }, [role])
+  }, [activeTab, role, serviceActivity, teamActivity])
 
   useEffect(() => {
     let active = true
@@ -362,11 +376,23 @@ function Dashboard({ role, session }) {
     setSaving(true)
     setError("")
     try {
-      const endpoint = role === "admin" ? "/auth/owner/signup" : "/auth/staff/signup"
-      await api.post(endpoint, form)
+      if (editingUser) {
+        const payload = {
+          first_name: form.first_name,
+          last_name: form.last_name,
+          email: form.email,
+          phone: form.phone,
+        }
+        if (form.password) payload.password = form.password
+        await api.put(`/auth/user/${editingUser.id}`, payload)
+      } else {
+        const accountRole = role === "admin" ? newUserRole : "staff"
+        await api.post(`/auth/${accountRole}/signup`, form)
+      }
       setForm({ first_name: "", last_name: "", email: "", phone: "", password: "", name: "", description: "", base_price: "" })
+      setEditingUser(null)
       setShowForm(false)
-      flash(role === "admin" ? "Owner account created." : "Staff member added.")
+      flash(editingUser ? "User updated." : role === "admin" ? `${newUserRole === "admin" ? "Admin" : "Owner"} account created.` : "Staff member added.")
       await loadData()
     } catch (requestError) {
       toast.error(getMessage(requestError))
@@ -379,10 +405,16 @@ function Dashboard({ role, session }) {
     setSaving(true)
     setError("")
     try {
-      await api.post("/services", { name: form.name, description: form.description, base_price: Number(form.base_price) })
+      const payload = { name: form.name, description: form.description, base_price: Number(form.base_price) }
+      if (editingPackage) {
+        await api.put(`/services/${editingPackage.id}`, payload)
+      } else {
+        await api.post("/services", payload)
+      }
       setForm((current) => ({ ...current, name: "", description: "", base_price: "" }))
+      setEditingPackage(null)
       setShowForm(false)
-      flash("Service package created.")
+      flash(editingPackage ? "Service package updated." : "Service package created.")
       await loadData()
     } catch (requestError) {
       toast.error(getMessage(requestError))
@@ -400,13 +432,95 @@ function Dashboard({ role, session }) {
     }
   }
   const togglePackage = async (item) => {
+    setBusyPackageId(item.id)
     try {
       await api.put(`/services/activity/${item.id}`)
       flash(`${item.name} ${item.is_active ? "paused" : "activated"}.`)
       await loadData()
     } catch (requestError) {
       toast.error(getMessage(requestError))
+    } finally {
+      setBusyPackageId("")
     }
+  }
+  const editPackage = (item) => {
+    setEditingPackage(item)
+    setForm((current) => ({ ...current, name: item.name, description: item.description, base_price: item.base_price }))
+    setShowForm(true)
+  }
+  const deletePackage = async (item) => {
+    if (!window.confirm(`Delete "${item.name}"? This cannot be undone.`)) return
+    setBusyPackageId(item.id)
+    try {
+      await api.delete(`/services/${item.id}`)
+      flash(`${item.name} deleted.`)
+      await loadData()
+    } catch (requestError) {
+      toast.error(getMessage(requestError))
+    } finally {
+      setBusyPackageId("")
+    }
+  }
+  const editUser = (person) => {
+    setEditingUser(person)
+    setForm((current) => ({
+      ...current,
+      first_name: person.first_name || "",
+      last_name: person.last_name || "",
+      email: person.email || "",
+      phone: person.phone || "",
+      password: "",
+    }))
+    setShowForm(true)
+  }
+  const deleteUser = async (person) => {
+    if (!window.confirm(`Delete ${person.first_name} ${person.last_name}? This cannot be undone.`)) return
+    setBusyUserId(person.id)
+    try {
+      await api.delete(`/auth/user/${person.id}`)
+      flash("User account deleted.")
+      await loadData()
+    } catch (requestError) {
+      toast.error(getMessage(requestError))
+    } finally {
+      setBusyUserId("")
+    }
+  }
+  const toggleUsher = async (person) => {
+    setBusyUserId(person.id)
+    try {
+      await api.put(`/ushers/activity/${person.usherId}`)
+      flash(`${person.first_name} ${person.last_name} is now ${person.is_active ? "inactive" : "active"}.`)
+      await loadData()
+    } catch (requestError) {
+      toast.error(getMessage(requestError))
+    } finally {
+      setBusyUserId("")
+    }
+  }
+  const filterBookings = async ({ status, date, packageId, phone }) => {
+    try {
+      const filters = []
+      if (phone) {
+        const { data: clientResponse } = await api.get("/booking/client/phone", { params: { phone } })
+        filters.push(await fetchList("/booking/client", { params: { client_id: clientResponse.data.id } }))
+      }
+      if (status) filters.push(await fetchList("/booking/status", { params: { status } }))
+      if (date) filters.push(await fetchList("/booking/date", { params: { date } }))
+      if (packageId) filters.push(await fetchList("/booking/services", { params: { package_id: packageId } }))
+      const filtered = filters.length
+        ? filters.slice(1).reduce((matches, list) => matches.filter((booking) => list.some((item) => item.id === booking.id)), filters[0])
+        : await loadAllBookings()
+      setBookings(filtered)
+      setError("")
+    } catch (requestError) {
+      toast.error(getMessage(requestError))
+    }
+  }
+  const loadAllBookings = async () => {
+    const statuses = ["pending", "under_review", "quoted", "confirmed", "cancelled", "rejected", "completed"]
+    const lists = await Promise.all(statuses.map((status) => fetchList("/booking/status", { params: { status } })))
+    return [...new Map(lists.flat().map((booking) => [booking.id, booking])).values()]
   }
 
   const pageHeading = navItems.find((item) => item.id === activeTab)?.label || title
@@ -416,7 +530,7 @@ function Dashboard({ role, session }) {
       <div className="workspace-label">WORKSPACE</div>
       <div className="role-pill"><span />{role} workspace</div>
       <nav className="dashboard-nav" aria-label="Dashboard resources">
-        {navItems.map((item) => <button key={item.id} className={activeTab === item.id ? "active" : ""} onClick={() => { setActiveTab(item.id); setShowForm(false) }}><Icon name={item.icon} />{item.label}{item.id === "bookings" && bookings.length > 0 && <span className="nav-count">{bookings.filter((booking) => booking.status === "pending").length}</span>}</button>)}
+        {navItems.map((item) => <button key={item.id} className={activeTab === item.id ? "active" : ""} onClick={() => { setActiveTab(item.id); setShowForm(false); setEditingPackage(null); setEditingUser(null) }}><Icon name={item.icon} />{item.label}{item.id === "bookings" && bookings.length > 0 && <span className="nav-count">{bookings.filter((booking) => booking.status === "pending").length}</span>}</button>)}
       </nav>
       <div className="sidebar-bottom">
         <div className="sidebar-note"><span>✳</span><strong>Hospitality<br />with heart.</strong><small>Rooted in Kilifi, ready for anywhere.</small></div>
@@ -427,27 +541,57 @@ function Dashboard({ role, session }) {
       <header className="dashboard-topbar"><div className="mobile-brand"><Brand inverse /></div><div className="breadcrumb">Elite Ushers <span>/</span> {pageHeading}</div><div className="topbar-user"><div className="user-avatar">{firstName[0]?.toUpperCase()}</div><div><strong>{firstName}</strong><small>{role}</small></div><button className="mobile-logout" onClick={logout} aria-label="Sign out"><Icon name="logout" /></button></div></header>
       <section className="dashboard-content">
         <div className="dashboard-title-row"><div><div className="eyebrow">{new Date().toLocaleDateString("en-KE", { weekday: "long", day: "numeric", month: "long" })}</div><h1>{activeTab === "overview" ? title : pageHeading}</h1><p>{activeTab === "overview" ? "Here’s what’s happening with your team today." : role === "owner" && activeTab === "bookings" ? "Keep every event moving smoothly from request to welcome." : "Manage your workspace and keep every detail in good hands."}</p></div>
-          {(role === "admin" && activeTab === "team" || role === "owner" && ["team", "services"].includes(activeTab)) && <button className="button button-dark dashboard-add" onClick={() => setShowForm(!showForm)}><Icon name="plus" />{showForm ? "Close form" : role === "owner" && activeTab === "services" ? "Add service" : role === "admin" ? "Add owner" : "Add staff"}</button>}
+          {(role === "admin" && activeTab === "team" || role === "owner" && ["team", "services"].includes(activeTab)) && <button className="button button-dark dashboard-add" onClick={() => {
+            if (showForm) {
+              setEditingPackage(null)
+              setEditingUser(null)
+              setNewUserRole("owner")
+              setForm((current) => ({ ...current, name: "", description: "", base_price: "" }))
+            } else if (role === "admin" || activeTab === "team") {
+              setEditingUser(null)
+              setForm((current) => ({ ...current, first_name: "", last_name: "", email: "", phone: "", password: "" }))
+            }
+            setShowForm(!showForm)
+          }}><Icon name="plus" />{showForm ? "Close form" : role === "owner" && activeTab === "services" ? "Add service" : role === "admin" ? "Add account" : "Add staff"}</button>}
         </div>
         {error && <div className="dashboard-alert" role="alert">{error}<button onClick={() => setError("")}>Dismiss</button></div>}
         {loading ? <div className="loading-state"><LoadingMark label="Loading your workspace" /></div> : <>
           {showForm && (role === "admin" || role === "owner" && activeTab === "team") && <form className="dashboard-form-card" onSubmit={submitPerson}>
-            <div className="form-heading"><span>+</span><div><h3>{role === "admin" ? "Create an owner account" : "Add a team member"}</h3><p>They’ll be able to sign in to their workspace.</p></div></div>
+            <div className="form-heading"><span>+</span><div><h3>{editingUser ? "Update user account" : role === "admin" ? "Create a platform account" : "Add a team member"}</h3><p>{editingUser ? "Update their contact details or set a new password." : "They’ll be able to sign in to their workspace."}</p></div></div>
+            {role === "admin" && !editingUser && <label className="form-role-select">Account type<select value={newUserRole} onChange={(event) => setNewUserRole(event.target.value)}><option value="owner">Owner</option><option value="admin">Admin</option></select></label>}
             <div className="form-grid">
               <label>First name<input name="first_name" value={form.first_name} onChange={updateForm} required /></label><label>Last name<input name="last_name" value={form.last_name} onChange={updateForm} required /></label>
               <label>Email address<input name="email" type="email" value={form.email} onChange={updateForm} required /></label><label>Phone number<input name="phone" type="tel" value={form.phone} onChange={updateForm} required /></label>
-              <label className="field-wide">Temporary password<input name="password" type="password" minLength="8" value={form.password} onChange={updateForm} required /></label>
-            </div><button className="button button-dark" disabled={saving}>{saving ? <><span className="button-spinner" /> Creating…</> : role === "admin" ? "Create owner" : "Add team member"} <Icon name="arrow" /></button>
+              <label className="field-wide">{editingUser ? "New password (optional)" : "Temporary password"}<input name="password" type="password" minLength="8" value={form.password} onChange={updateForm} required={!editingUser} /></label>
+            </div><div className="service-form-actions"><button className="button button-dark" disabled={saving}>{saving ? <><span className="button-spinner" /> Saving…</> : editingUser ? "Save changes" : role === "admin" ? `Create ${newUserRole}` : "Add team member"} <Icon name="arrow" /></button>{editingUser && <button type="button" className="text-button" onClick={() => { setEditingUser(null); setShowForm(false) }}>Cancel</button>}</div>
           </form>}
           {showForm && role === "owner" && activeTab === "services" && <form className="dashboard-form-card" onSubmit={submitPackage}>
-            <div className="form-heading"><span>+</span><div><h3>Create a service package</h3><p>Add an offering clients can request from the website.</p></div></div>
+            <div className="form-heading"><span>+</span><div><h3>{editingPackage ? "Edit service package" : "Create a service package"}</h3><p>{editingPackage ? "Update the name, description, or starting price." : "Add an offering clients can request from the website."}</p></div></div>
             <div className="form-grid"><label className="field-wide">Service name<input name="name" value={form.name} onChange={updateForm} required /></label><label className="field-wide">Description<textarea name="description" rows="3" value={form.description} onChange={updateForm} required /></label><label>Starting price (KSh)<input name="base_price" type="number" min="1" value={form.base_price} onChange={updateForm} required /></label></div>
-            <button className="button button-dark" disabled={saving}>{saving ? <><span className="button-spinner" /> Saving…</> : "Save service"} <Icon name="arrow" /></button>
+            <div className="service-form-actions"><button className="button button-dark" disabled={saving}>{saving ? <><span className="button-spinner" /> Saving…</> : editingPackage ? "Update service" : "Save service"} <Icon name="arrow" /></button><button type="button" className="text-button" onClick={() => { setShowForm(false); setEditingPackage(null); setForm((current) => ({ ...current, name: "", description: "", base_price: "" })) }}>Cancel</button></div>
           </form>}
           {activeTab === "overview" && <Overview role={role} users={users} packages={packages} ushers={ushers} bookings={bookings} staffBookings={staffBookings} setActiveTab={setActiveTab} />}
-          {activeTab === "team" && <TeamSection role={role} users={users} ushers={ushers} />}
-          {activeTab === "services" && <ServicesSection packages={packages} onToggle={togglePackage} />}
-          {activeTab === "bookings" && <BookingsSection bookings={bookings} ushers={ushers} onStatus={updateBookingStatus} onReload={loadData} onNotice={flash} onError={(message) => toast.error(message)} />}
+          {activeTab === "team" && <TeamSection
+            role={role}
+            users={users}
+            ushers={ushers}
+            activity={teamActivity}
+            onActivityChange={setTeamActivity}
+            onEdit={editUser}
+            onDelete={deleteUser}
+            onToggle={toggleUsher}
+            busyUserId={busyUserId}
+          />}
+          {activeTab === "services" && <ServicesSection
+            packages={packages}
+            activity={serviceActivity}
+            onActivityChange={setServiceActivity}
+            onToggle={togglePackage}
+            onEdit={editPackage}
+            onDelete={deletePackage}
+            busyPackageId={busyPackageId}
+          />}
+          {activeTab === "bookings" && <BookingsSection bookings={bookings} ushers={ushers} packages={packages} onStatus={updateBookingStatus} onReload={loadData} onNotice={flash} onError={(message) => toast.error(message)} onFilter={filterBookings} />}
           {activeTab === "assignments" && <AssignmentsSection bookings={staffBookings} usher={usher} />}
         </>}
       </section>
@@ -476,20 +620,58 @@ function Overview({ role, users, packages, ushers, bookings, staffBookings, setA
   </div>
 }
 
-function TeamSection({ role, users, ushers }) {
-  const people = role === "admin" ? users : ushers.map((usher) => ({ ...usher.user, id: usher.id, is_active: usher.is_active }))
-  return <section className="panel table-panel"><div className="panel-heading"><div><h2>{role === "admin" ? "Platform people" : "Your usher team"}</h2><p>{people.length} {role === "admin" ? "accounts across your platform" : "people ready to represent your events"}</p></div></div>
-    {people.length ? <div className="table-scroll"><table><thead><tr><th>Person</th><th>Contact</th><th>Role</th><th>Status</th></tr></thead><tbody>{people.map((person) => <tr key={person.id}><td><div className="table-person"><div className="activity-avatar">{person.first_name?.[0] || "E"}{person.last_name?.[0] || "U"}</div><span>{person.first_name || "Team"} {person.last_name || "member"}</span></div></td><td>{person.email || person.phone || "—"}<small className="table-secondary">{person.phone || ""}</small></td><td><span className={`status-tag status-${person.role || "staff"}`}>{person.role || "staff"}</span></td><td><span className={`status-dot ${person.is_active === false ? "inactive" : ""}`} />{person.is_active === false ? "Inactive" : "Active"}</td></tr>)}</tbody></table></div> : <EmptyState title="Your team starts here" text={role === "admin" ? "Create an owner account to get a new business workspace started." : "Add your first usher to start building your team."} />}
+function TeamSection({ role, users, ushers, activity, onActivityChange, onEdit, onDelete, onToggle, busyUserId }) {
+  const [roleFilter, setRoleFilter] = useState("all")
+  const [search, setSearch] = useState("")
+  const people = role === "admin"
+    ? users.filter((user) => (roleFilter === "all" || user.role === roleFilter) && `${user.first_name} ${user.last_name} ${user.email}`.toLowerCase().includes(search.toLowerCase()))
+    : ushers.map((usher) => ({ ...usher.user, id: usher.user?.id, usherId: usher.id, role: "staff", is_active: usher.is_active }))
+  return <section className="panel table-panel">
+    <div className="panel-heading"><div><h2>{role === "admin" ? "Platform people" : "Your usher team"}</h2><p>{people.length} {role === "admin" ? "accounts across your platform" : "people ready to represent your events"}</p></div>
+      {role === "admin"
+        ? <select className="table-filter" aria-label="Filter users by role" value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)}><option value="all">All roles</option><option value="admin">Admins</option><option value="owner">Owners</option><option value="staff">Staff</option></select>
+        : <label className="team-filter">Activity<select value={activity} onChange={(event) => onActivityChange(event.target.value)}><option value="all">All staff</option><option value="true">Active</option><option value="false">Inactive</option></select></label>}
+    </div>
+    {role === "admin" && <input className="user-search" aria-label="Search users" placeholder="Search by name or email" value={search} onChange={(event) => setSearch(event.target.value)} />}
+    {people.length ? <div className="table-scroll"><table><thead><tr><th>Person</th><th>Contact</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead><tbody>{people.map((person) => <tr key={person.id || person.usherId}><td><div className="table-person"><div className="activity-avatar">{person.first_name?.[0] || "E"}{person.last_name?.[0] || "U"}</div><span>{person.first_name || "Team"} {person.last_name || "member"}</span></div></td><td>{person.email || person.phone || "—"}<small className="table-secondary">{person.phone || ""}</small></td><td><span className={`status-tag status-${person.role || "staff"}`}>{person.role || "staff"}</span></td><td><span className={`status-dot ${person.is_active === false ? "inactive" : ""}`} />{person.is_active === false ? "Inactive" : "Active"}</td><td><div className="table-actions">{role === "owner" && <button disabled={busyUserId === person.id} onClick={() => onToggle(person)}>{person.is_active ? "Deactivate" : "Activate"}</button>}<button disabled={!person.id || busyUserId === person.id} onClick={() => onEdit(person)}>Edit</button><button className="table-delete" disabled={!person.id || busyUserId === person.id} onClick={() => onDelete(person)}>Delete</button></div></td></tr>)}</tbody></table></div> : <EmptyState title={role === "admin" ? "No accounts match" : "Your team starts here"} text={role === "admin" ? "Adjust the filters or add a new account." : "Add your first usher to start building your team."} />}
   </section>
 }
 
-function ServicesSection({ packages, onToggle }) {
-  return <section className="service-admin-grid">{packages.length ? packages.map((item, index) => <article className={`service-admin-card service-card-${index % 3 + 1}`} key={item.id}><div className="service-admin-top"><span className="service-number">{String(index + 1).padStart(2, "0")}</span><span className={`status-tag ${item.is_active ? "status-confirmed" : "status-cancelled"}`}>{item.is_active ? "Active" : "Paused"}</span></div><h2>{item.name}</h2><p>{item.description}</p><div className="service-admin-bottom"><strong>{money(item.base_price)} <small>starting price</small></strong><button className="text-button" onClick={() => onToggle(item)}>{item.is_active ? "Pause service" : "Activate service"}</button></div></article>) : <div className="panel service-empty"><h2>No services yet</h2><p>Create a service package to make it available for client requests.</p></div>}</section>
+function ServicesSection({ packages, activity, onActivityChange, onToggle, onEdit, onDelete, busyPackageId }) {
+  return <>
+    <div className="service-toolbar">
+      <div><h2>Service packages</h2><p>{packages.length} {packages.length === 1 ? "package" : "packages"} shown</p></div>
+      <label className="service-filter">Activity
+        <select value={activity} onChange={(event) => onActivityChange(event.target.value)}>
+          <option value="all">All services</option>
+          <option value="true">Active</option>
+          <option value="false">Paused</option>
+        </select>
+      </label>
+    </div>
+    <section className="service-admin-grid">
+      {packages.length ? packages.map((item, index) => <article className={`service-admin-card service-card-${index % 3 + 1}`} key={item.id}>
+        <div className="service-admin-top"><span className="service-number">{String(index + 1).padStart(2, "0")}</span><span className={`status-tag ${item.is_active ? "status-confirmed" : "status-cancelled"}`}>{item.is_active ? "Active" : "Paused"}</span></div>
+        <h2>{item.name}</h2><p>{item.description}</p>
+        <div className="service-admin-bottom"><strong>{money(item.base_price)} <small>starting price</small></strong></div>
+        <div className="service-admin-actions">
+          <button className="text-button" disabled={busyPackageId === item.id} onClick={() => onToggle(item)}>{busyPackageId === item.id ? "Saving…" : item.is_active ? "Pause service" : "Activate service"}</button>
+          <button className="text-button" disabled={busyPackageId === item.id} onClick={() => onEdit(item)}>Edit</button>
+          <button className="text-button delete-service" disabled={busyPackageId === item.id} onClick={() => onDelete(item)}>Delete</button>
+        </div>
+      </article>) : <div className="panel service-empty"><h2>No {activity === "all" ? "" : activity === "true" ? "active " : "paused "}services found</h2><p>{activity === "all" ? "Create a service package to make it available for client requests." : "Try another activity filter, or create a new service."}</p></div>}
+    </section>
+  </>
 }
 
-function BookingsSection({ bookings, ushers, onStatus, onReload, onNotice, onError }) {
+function BookingsSection({ bookings, ushers, packages, onStatus, onReload, onNotice, onError, onFilter }) {
   const [assignments, setAssignments] = useState({})
+  const [assignedUshers, setAssignedUshers] = useState({})
+  const [expandedBooking, setExpandedBooking] = useState("")
+  const [notes, setNotes] = useState({})
+  const [filters, setFilters] = useState({ status: "", date: "", packageId: "", phone: "" })
   const [busyId, setBusyId] = useState("")
+  const [filtering, setFiltering] = useState(false)
   const assignUsher = async (booking) => {
     const usherId = assignments[booking.id]
     if (!usherId) return
@@ -505,15 +687,66 @@ function BookingsSection({ bookings, ushers, onStatus, onReload, onNotice, onErr
       setBusyId("")
     }
   }
-  return <section className="panel table-panel"><div className="panel-heading"><div><h2>All booking requests</h2><p>Review details and keep each event on track.</p></div><span className="table-count">{bookings.length} total</span></div>
+  const applyFilters = async (event) => {
+    event.preventDefault()
+    setFiltering(true)
+    await onFilter(filters)
+    setFiltering(false)
+  }
+  const resetFilters = async () => {
+    const emptyFilters = { status: "", date: "", packageId: "", phone: "" }
+    setFilters(emptyFilters)
+    setFiltering(true)
+    await onFilter(emptyFilters)
+    setFiltering(false)
+  }
+  const toggleAssigned = async (booking) => {
+    if (expandedBooking === booking.id) {
+      setExpandedBooking("")
+      return
+    }
+    setExpandedBooking(booking.id)
+    if (assignedUshers[booking.id]) return
+    try {
+      const assigned = await fetchList(`/booking/ushers/${booking.id}`)
+      const people = assigned.map((assignment) => {
+        const usher = ushers.find((item) => item.id === assignment.usher_id)
+        return usher?.user ? `${usher.user.first_name} ${usher.user.last_name}` : assignment.usher_id
+      })
+      setAssignedUshers((current) => ({ ...current, [booking.id]: people }))
+    } catch (requestError) {
+      onError(getMessage(requestError))
+    }
+  }
+  const saveNotes = async (booking) => {
+    const value = notes[booking.id] ?? booking.admin_notes ?? ""
+    try {
+      await api.post("/booking/notes", { booking_id: booking.id, notes: value })
+      onNotice("Booking notes saved.")
+    } catch (requestError) {
+      onError(getMessage(requestError))
+    }
+  }
+  return <section className="panel table-panel">
+    <div className="panel-heading"><div><h2>All booking requests</h2><p>Review details and keep each event on track.</p></div><span className="table-count">{bookings.length} total</span></div>
+    <form className="booking-filters" onSubmit={applyFilters}>
+      <label>Status<select value={filters.status} onChange={(event) => setFilters({ ...filters, status: event.target.value })}><option value="">All statuses</option><option value="pending">Pending</option><option value="under_review">Under review</option><option value="quoted">Quoted</option><option value="confirmed">Confirmed</option><option value="cancelled">Cancelled</option><option value="rejected">Rejected</option><option value="completed">Completed</option></select></label>
+      <label>Event date<input type="date" value={filters.date} onChange={(event) => setFilters({ ...filters, date: event.target.value })} /></label>
+      <label>Service<select value={filters.packageId} onChange={(event) => setFilters({ ...filters, packageId: event.target.value })}><option value="">All services</option>{packages.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
+      <label>Client phone<input type="tel" placeholder="Search phone" value={filters.phone} onChange={(event) => setFilters({ ...filters, phone: event.target.value })} /></label>
+      <div className="booking-filter-actions"><button className="button button-dark" disabled={filtering}>{filtering ? "Filtering…" : "Apply filters"}</button><button type="button" className="text-button" onClick={resetFilters}>Clear</button></div>
+    </form>
     {bookings.length ? <div className="booking-list">{bookings.map((booking) => <article className="booking-card" key={booking.id}>
       <div className="booking-datebox">{new Date(booking.event_date).getDate()}<small>{new Date(booking.event_date).toLocaleDateString("en-KE", { month: "short" })}</small></div>
       <div className="booking-main"><div className="booking-title"><h3>{booking.event_name}</h3><span className={`status-tag status-${booking.status}`}>{(booking.status || "pending").replace("_", " ")}</span></div><p>{booking.venue} <span>·</span> {booking.expected_guests} guests <span>·</span> {booking.ushers_required} ushers</p><small>{displayDate(booking.event_date)} · {booking.start_time}–{booking.end_time} · {money(booking.quoted_amount)}</small>
         <div className="booking-actions"><label className="status-control"><span>Update status</span><select value={booking.status} onChange={(event) => onStatus(booking, event.target.value)}><option value="pending">Pending</option><option value="under_review">Under review</option><option value="quoted">Quoted</option><option value="confirmed">Confirmed</option><option value="cancelled">Cancelled</option><option value="rejected">Rejected</option><option value="completed">Completed</option></select></label>
           {ushers.length > 0 && <div className="assign-control"><select aria-label={`Select an usher for ${booking.event_name}`} value={assignments[booking.id] || ""} onChange={(event) => setAssignments((current) => ({ ...current, [booking.id]: event.target.value }))}><option value="">Assign an usher</option>{ushers.filter((item) => item.is_active).map((usher) => <option key={usher.id} value={usher.id}>{usher.user?.first_name} {usher.user?.last_name}</option>)}</select><button className="button button-small" disabled={!assignments[booking.id] || busyId === booking.id} onClick={() => assignUsher(booking)}>{busyId === booking.id ? "…" : "Assign"}</button></div>}
+          <button className="text-button" onClick={() => toggleAssigned(booking)}>{expandedBooking === booking.id ? "Hide team" : "View assigned team"}</button>
         </div>
+        {expandedBooking === booking.id && <p className="assigned-people">{assignedUshers[booking.id]?.length ? `Assigned: ${assignedUshers[booking.id].join(", ")}` : "No ushers assigned to this booking yet."}</p>}
+        <div className="booking-notes"><label>Owner notes<textarea rows="2" value={notes[booking.id] ?? booking.admin_notes ?? ""} onChange={(event) => setNotes((current) => ({ ...current, [booking.id]: event.target.value }))} placeholder="Add internal notes for your team" /></label><button className="button button-small" onClick={() => saveNotes(booking)}>Save notes</button></div>
       </div>
-    </article>)}</div> : <EmptyState title="No booking requests yet" text="When clients request a quote, the details will be ready for you here." />}
+    </article>)}</div> : <EmptyState title="No booking requests found" text="Adjust your filters or check again when clients send a new request." />}
   </section>
 }
 

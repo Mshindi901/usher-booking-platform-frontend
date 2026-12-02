@@ -643,3 +643,53 @@ body, .site-shell, .signin-page, .dashboard { background: #ffffff; color: #17255
   font-weight: 700;
 }
 .service-admin-card .text-button:hover { background: #e0e7ff; }
+.service-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 18px; margin: 0 0 18px; }
+.service-toolbar h2 { margin: 0; color: #172554; font-family: var(--serif); font-size: 19px; }
+.service-toolbar p { margin: 4px 0 0; color: #475569; font-size: 12px; }
+.service-filter { display: flex; align-items: center; gap: 9px; color: #172554; font-size: 13px; font-weight: 700; }
+.service-filter select { min-width: 150px; min-height: 38px; padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 3px; color: #172554; background: #ffffff; font: inherit; }
+.service-admin-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 15px; }
+.service-admin-actions .text-button { min-height: 37px; }
+.service-admin-actions .delete-service { border-color: #fecaca; color: #7f1d1d; background: #fff1f2; }
+.service-admin-actions .delete-service:hover { background: #ffe4e6; }
+.service-admin-actions .text-button:disabled { opacity: .6; cursor: wait; }
+.service-form-actions { display: flex; align-items: center; gap: 10px; }
+.service-form-actions .text-button { min-height: 39px; padding: 0 16px; }
+.form-role-select { display: flex; flex-direction: column; gap: 7px; width: min(100%, 260px); margin-bottom: 15px; color: #334155; font-size: 13px; font-weight: 700; }
+.form-role-select select, .table-filter, .team-filter select { min-height: 37px; padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 3px; color: #172554; background: #ffffff; font: inherit; }
+.team-filter { display: flex; align-items: center; gap: 8px; color: #172554; font-size: 12px; font-weight: 700; }
+.user-search { width: min(100%, 340px); min-height: 38px; margin: 17px 0 0; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 3px; color: #172554; background: #ffffff; font-size: 13px; }
+.table-actions { display: flex; gap: 7px; }
+.table-actions button { padding: 6px 9px; border: 1px solid #93c5fd; border-radius: 3px; color: #1e40af; background: #eff6ff; font-size: 11px; font-weight: 700; }
+.table-actions button:hover { background: #dbeafe; }
+.table-actions button:disabled { opacity: .5; cursor: wait; }
+.table-actions .table-delete { border-color: #fecaca; color: #7f1d1d; background: #fff1f2; }
+.table-actions .table-delete:hover { background: #ffe4e6; }
+.booking-filters { display: grid; grid-template-columns: repeat(4, minmax(130px, 1fr)) auto; align-items: end; gap: 10px; margin: 18px 0 7px; padding: 14px; border: 1px solid #dbe4f0; background: #f8fafc; }
+.booking-filters label, .booking-notes label { display: flex; flex-direction: column; gap: 6px; color: #172554; font-size: 12px; font-weight: 700; }
+.booking-filters input, .booking-filters select, .booking-notes textarea { width: 100%; min-height: 36px; padding: 7px 9px; border: 1px solid #cbd5e1; border-radius: 3px; color: #172554; background: #ffffff; font: inherit; }
+.booking-filter-actions { display: flex; gap: 7px; align-items: center; }
+.booking-filter-actions .button { min-height: 37px; gap: 0; padding: 0 12px; white-space: nowrap; font-size: 12px; }
+.booking-filter-actions .text-button { min-height: 37px; white-space: nowrap; }
+.booking-notes { display: flex; align-items: end; gap: 9px; margin-top: 13px; }
+.booking-notes label { flex: 1; }
+.booking-notes textarea { min-height: 47px; resize: vertical; font-weight: 400; }
+.booking-notes .button-small { min-height: 36px; white-space: nowrap; }
+.assigned-people { margin: 12px 0 0; padding: 9px 11px; border-left: 3px solid #60a5fa; color: #172554; background: #eff6ff; font-size: 12px; font-weight: 600; }
+@media (max-width: 1000px) {
+  .booking-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .booking-filter-actions { grid-column: 1 / -1; }
+}
+@media (max-width: 700px) {
+  .service-toolbar { align-items: flex-start; flex-direction: column; }
+  .service-filter { width: 100%; justify-content: space-between; }
+  .service-filter select { flex: 1; }
+  .booking-filters { grid-template-columns: 1fr; }
+  .booking-filter-actions { grid-column: auto; }
+  .booking-filter-actions .button { flex: 1; }
+  .booking-notes { align-items: stretch; flex-direction: column; }
+  .booking-notes .button-small { min-height: 37px; }
+  .panel-heading .team-filter { align-items: flex-start; flex-direction: column; }
+  .team-filter select, .table-filter { max-width: 150px; }
+  .table-actions { flex-direction: column; }
+}
