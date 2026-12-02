@@ -669,8 +669,11 @@ function BookingsSection({ bookings, ushers, packages, onStatus, onReload, onNot
   const [assignedUshers, setAssignedUshers] = useState({})
   const [expandedBooking, setExpandedBooking] = useState("")
   const [notes, setNotes] = useState({})
+  const [quoteAmounts, setQuoteAmounts] = useState({})
   const [filters, setFilters] = useState({ status: "", date: "", packageId: "", phone: "" })
   const [busyId, setBusyId] = useState("")
+  const [savingNotesId, setSavingNotesId] = useState("")
+  const [savingQuoteId, setSavingQuoteId] = useState("")
   const [filtering, setFiltering] = useState(false)
   const assignUsher = async (booking) => {
     const usherId = assignments[booking.id]
@@ -720,15 +723,36 @@ function BookingsSection({ bookings, ushers, packages, onStatus, onReload, onNot
   }
   const saveNotes = async (booking) => {
     const value = notes[booking.id] ?? booking.admin_notes ?? ""
+    setSavingNotesId(booking.id)
     try {
       await api.post("/booking/notes", { booking_id: booking.id, notes: value })
       onNotice("Booking notes saved.")
     } catch (requestError) {
       onError(getMessage(requestError))
+    } finally {
+      setSavingNotesId("")
     }
   }
-  return <section className="panel table-panel">
-    <div className="panel-heading"><div><h2>All booking requests</h2><p>Review details and keep each event on track.</p></div><span className="table-count">{bookings.length} total</span></div>
+  const saveQuote = async (booking) => {
+    const rawAmount = quoteAmounts[booking.id] ?? String(booking.quoted_amount ?? "")
+    const amount = Number(rawAmount)
+    if (rawAmount.trim() === "" || !Number.isFinite(amount) || amount < 0) {
+      onError("Enter a valid non-negative quoted price.")
+      return
+    }
+    setSavingQuoteId(booking.id)
+    try {
+      await api.put(`/booking/${booking.id}`, { quoted_amount: amount })
+      onNotice("Booking quote updated.")
+      await onReload()
+    } catch (requestError) {
+      onError(getMessage(requestError))
+    } finally {
+      setSavingQuoteId("")
+    }
+  }
+  return <section className="panel table-panel bookings-panel">
+    <div className="booking-section-heading"><div><span className="eyebrow">EVENT MANAGEMENT</span><h2>Booking requests</h2><p>Review each event, update its progress, and coordinate your team.</p></div><span className="booking-total"><strong>{bookings.length}</strong><span>{bookings.length === 1 ? "booking" : "bookings"} shown</span></span></div>
     <form className="booking-filters" onSubmit={applyFilters}>
       <label>Status<select value={filters.status} onChange={(event) => setFilters({ ...filters, status: event.target.value })}><option value="">All statuses</option><option value="pending">Pending</option><option value="under_review">Under review</option><option value="quoted">Quoted</option><option value="confirmed">Confirmed</option><option value="cancelled">Cancelled</option><option value="rejected">Rejected</option><option value="completed">Completed</option></select></label>
       <label>Event date<input type="date" value={filters.date} onChange={(event) => setFilters({ ...filters, date: event.target.value })} /></label>
@@ -736,17 +760,34 @@ function BookingsSection({ bookings, ushers, packages, onStatus, onReload, onNot
       <label>Client phone<input type="tel" placeholder="Search phone" value={filters.phone} onChange={(event) => setFilters({ ...filters, phone: event.target.value })} /></label>
       <div className="booking-filter-actions"><button className="button button-dark" disabled={filtering}>{filtering ? "Filtering…" : "Apply filters"}</button><button type="button" className="text-button" onClick={resetFilters}>Clear</button></div>
     </form>
-    {bookings.length ? <div className="booking-list">{bookings.map((booking) => <article className="booking-card" key={booking.id}>
-      <div className="booking-datebox">{new Date(booking.event_date).getDate()}<small>{new Date(booking.event_date).toLocaleDateString("en-KE", { month: "short" })}</small></div>
-      <div className="booking-main"><div className="booking-title"><h3>{booking.event_name}</h3><span className={`status-tag status-${booking.status}`}>{(booking.status || "pending").replace("_", " ")}</span></div><p>{booking.venue} <span>·</span> {booking.expected_guests} guests <span>·</span> {booking.ushers_required} ushers</p><small>{displayDate(booking.event_date)} · {booking.start_time}–{booking.end_time} · {money(booking.quoted_amount)}</small>
-        <div className="booking-actions"><label className="status-control"><span>Update status</span><select value={booking.status} onChange={(event) => onStatus(booking, event.target.value)}><option value="pending">Pending</option><option value="under_review">Under review</option><option value="quoted">Quoted</option><option value="confirmed">Confirmed</option><option value="cancelled">Cancelled</option><option value="rejected">Rejected</option><option value="completed">Completed</option></select></label>
-          {ushers.length > 0 && <div className="assign-control"><select aria-label={`Select an usher for ${booking.event_name}`} value={assignments[booking.id] || ""} onChange={(event) => setAssignments((current) => ({ ...current, [booking.id]: event.target.value }))}><option value="">Assign an usher</option>{ushers.filter((item) => item.is_active).map((usher) => <option key={usher.id} value={usher.id}>{usher.user?.first_name} {usher.user?.last_name}</option>)}</select><button className="button button-small" disabled={!assignments[booking.id] || busyId === booking.id} onClick={() => assignUsher(booking)}>{busyId === booking.id ? "…" : "Assign"}</button></div>}
-          <button className="text-button" onClick={() => toggleAssigned(booking)}>{expandedBooking === booking.id ? "Hide team" : "View assigned team"}</button>
+    {bookings.length ? <div className="booking-list">{bookings.map((booking) => {
+      const status = booking.status || "pending"
+      const statusLabel = status.replaceAll("_", " ")
+      const eventDate = new Date(booking.event_date)
+      return <article className={`booking-card booking-${status}`} key={booking.id}>
+        <div className="booking-datebox"><strong>{eventDate.getDate()}</strong><small>{eventDate.toLocaleDateString("en-KE", { month: "short" })}</small><span>{eventDate.getFullYear()}</span></div>
+        <div className="booking-card-content">
+          <div className="booking-card-header"><div><span className="booking-reference">EVENT REQUEST</span><h3>{booking.event_name}</h3></div><span className={`status-tag status-${status}`}>{statusLabel}</span></div>
+          <p className="booking-venue">{booking.venue}</p>
+          <div className="booking-client"><div><small>CLIENT</small><strong>{booking.client?.name || "Client"}</strong></div>{booking.client?.phone ? <a href={`tel:${booking.client.phone}`}>{booking.client.phone}<span>Call client</span></a> : <span className="booking-no-contact">No phone provided</span>}</div>
+          <div className="booking-facts">
+            <span><small>Event date & time</small><strong>{displayDate(booking.event_date)} · {booking.start_time}–{booking.end_time}</strong></span>
+            <span><small>Guests</small><strong>{booking.expected_guests}</strong></span>
+            <span><small>Ushers needed</small><strong>{booking.ushers_required}</strong></span>
+            <span><small>Quoted amount</small><strong>{money(booking.quoted_amount)}</strong></span>
+          </div>
+          {booking.special_requirements && <div className="booking-extras"><strong>Client requests & extras</strong><p>{booking.special_requirements}</p></div>}
+          <div className="booking-pricing"><label><span>Set quoted price (KSh)</span><input type="number" min="0" step="0.01" required value={quoteAmounts[booking.id] ?? String(booking.quoted_amount ?? "")} onChange={(event) => setQuoteAmounts((current) => ({ ...current, [booking.id]: event.target.value }))} /><small>Review the client’s requests and any extra costs before saving.</small></label><button type="button" className="button button-small" disabled={savingQuoteId === booking.id} onClick={() => saveQuote(booking)}>{savingQuoteId === booking.id ? "Saving quote…" : "Save quote"}</button></div>
+          <div className="booking-actions">
+            <label className="booking-control"><span>Booking status</span><select value={status} onChange={(event) => onStatus(booking, event.target.value)}><option value="pending">Pending</option><option value="under_review">Under review</option><option value="quoted">Quoted</option><option value="confirmed">Confirmed</option><option value="cancelled">Cancelled</option><option value="rejected">Rejected</option><option value="completed">Completed</option></select></label>
+            {ushers.length > 0 && <div className="booking-assign"><label className="booking-control"><span>Assign team member</span><select aria-label={`Select an usher for ${booking.event_name}`} value={assignments[booking.id] || ""} onChange={(event) => setAssignments((current) => ({ ...current, [booking.id]: event.target.value }))}><option value="">Choose an usher</option>{ushers.filter((item) => item.is_active).map((usher) => <option key={usher.id} value={usher.id}>{usher.user?.first_name} {usher.user?.last_name}</option>)}</select></label><button className="button button-small" disabled={!assignments[booking.id] || busyId === booking.id} onClick={() => assignUsher(booking)}>{busyId === booking.id ? "Assigning…" : "Assign usher"}</button></div>}
+            <button type="button" className="text-button booking-team-button" onClick={() => toggleAssigned(booking)}>{expandedBooking === booking.id ? "Hide assigned team" : "View assigned team"}</button>
+          </div>
+          {expandedBooking === booking.id && <p className="assigned-people">{assignedUshers[booking.id]?.length ? `Assigned: ${assignedUshers[booking.id].join(", ")}` : "No ushers assigned to this booking yet."}</p>}
+          <div className="booking-notes"><label>Owner notes<textarea rows="2" value={notes[booking.id] ?? booking.admin_notes ?? ""} onChange={(event) => setNotes((current) => ({ ...current, [booking.id]: event.target.value }))} placeholder="Add internal notes for your team" /></label><button type="button" className="button button-small" disabled={savingNotesId === booking.id} onClick={() => saveNotes(booking)}>{savingNotesId === booking.id ? "Saving…" : "Save notes"}</button></div>
         </div>
-        {expandedBooking === booking.id && <p className="assigned-people">{assignedUshers[booking.id]?.length ? `Assigned: ${assignedUshers[booking.id].join(", ")}` : "No ushers assigned to this booking yet."}</p>}
-        <div className="booking-notes"><label>Owner notes<textarea rows="2" value={notes[booking.id] ?? booking.admin_notes ?? ""} onChange={(event) => setNotes((current) => ({ ...current, [booking.id]: event.target.value }))} placeholder="Add internal notes for your team" /></label><button className="button button-small" onClick={() => saveNotes(booking)}>Save notes</button></div>
-      </div>
-    </article>)}</div> : <EmptyState title="No booking requests found" text="Adjust your filters or check again when clients send a new request." />}
+      </article>
+    })}</div> : <EmptyState title="No booking requests found" text="Adjust your filters or check again when clients send a new request." />}
   </section>
 }
 
