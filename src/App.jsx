@@ -228,7 +228,7 @@ function SignIn() {
       const token = data.data
       const payload = JSON.parse(window.atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")))
       if (!["admin", "owner", "staff"].includes(payload.role)) throw new Error("This account does not have dashboard access.")
-      localStorage.setItem("elite-token", token)
+      sessionStorage.setItem("elite-token", token)
       navigate(`/${payload.role}`, { replace: true })
     } catch (requestError) {
       const message = requestError.response ? getMessage(requestError) : requestError.message
@@ -255,16 +255,16 @@ function SignIn() {
 
 function readSession() {
   try {
-    const token = localStorage.getItem("elite-token")
+    const token = sessionStorage.getItem("elite-token")
     if (!token) return null
     const payload = JSON.parse(window.atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")))
     if (payload.exp * 1000 <= Date.now()) {
-      localStorage.removeItem("elite-token")
+      sessionStorage.removeItem("elite-token")
       return null
     }
     return payload
   } catch {
-    localStorage.removeItem("elite-token")
+    sessionStorage.removeItem("elite-token")
     return null
   }
 }
@@ -368,7 +368,7 @@ function Dashboard({ role, session }) {
   }
   const updateForm = (event) => setForm((current) => ({ ...current, [event.target.name]: event.target.value }))
   const logout = () => {
-    localStorage.removeItem("elite-token")
+    sessionStorage.removeItem("elite-token")
     navigate("/signin", { replace: true })
   }
   const submitPerson = async (event) => {
