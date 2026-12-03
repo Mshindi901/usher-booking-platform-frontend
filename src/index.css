@@ -1,8 +1,9 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Archivo+Black&family=DM+Sans:wght@400;500;600;700&family=Mogra&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap");
 @import "tailwindcss";
 
 :root {
-  font-family: "DM Sans", sans-serif;
+  --font-secondary: "Mogra", cursive;
+  font-family: var(--font-secondary);
   color: #172554;
   background: #ffffff;
   font-synthesis: none;
@@ -238,7 +239,7 @@ button { cursor: pointer; }
 .activity-info strong { color: #38483e; font-size: 10px; font-weight: 600; }
 .activity-info small { margin-top: 4px; color: #9ba39c; font-size: 8px; }
 .activity-date { width: 34px; height: 38px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #f1f3eb; color: #48684e; font-family: var(--serif); font-size: 16px; }
-.activity-date small { color: #8c968e; font-family: "DM Sans", sans-serif; font-size: 7px; }
+.activity-date small { color: #8c968e; font-family: var(--font-secondary); font-size: 7px; }
 .status-tag { padding: 5px 7px; border-radius: 2px; color: #778078; background: #f0f1ed; font-size: 8px; font-weight: 600; text-transform: capitalize; white-space: nowrap; }
 .status-pending, .status-under_review, .status-quoted { color: #98713c; background: #f7f0e0; }
 .status-confirmed, .status-active { color: #39704b; background: #e8f2e8; }
@@ -292,7 +293,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .booking-list { margin-top: 17px; }
 .booking-card { display: flex; gap: 13px; padding: 16px 0; border-top: 1px solid #eef0ea; }
 .booking-datebox { width: 43px; height: 48px; flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #486a50; background: #edf2e9; font-family: var(--serif); font-size: 19px; }
-.booking-datebox small { color: #819087; font-family: "DM Sans", sans-serif; font-size: 8px; }
+.booking-datebox small { color: #819087; font-family: var(--font-secondary); font-size: 8px; }
 .booking-main { flex: 1; min-width: 0; }
 .booking-title { display: flex; align-items: center; gap: 9px; }
 .booking-title h3 { margin: 0; color: #38493e; font-family: var(--serif); font-size: 15px; font-weight: 500; }
@@ -642,7 +643,7 @@ body, .site-shell, .signin-page, .dashboard { background: #ffffff; color: #17255
 .loading-dots i:nth-child(3) { animation-delay: .3s; background: #312e81; }
 .button-spinner { width: 14px; height: 14px; display: inline-block; border: 2px solid #ffffff70; border-top-color: #ffffff; border-radius: 50%; animation: spin .7s linear infinite; }
 .Toastify__toast-container { width: min(390px, calc(100vw - 28px)); }
-.elite-toast { border: 1px solid #dbe4f0; border-left: 4px solid #2563eb; border-radius: 5px; color: #172554; background: #ffffff; font-family: "DM Sans", sans-serif; font-size: 14px; box-shadow: 0 10px 28px #17255420; }
+.elite-toast { border: 1px solid #dbe4f0; border-left: 4px solid #2563eb; border-radius: 5px; color: #172554; background: #ffffff; font-family: var(--font-secondary); font-size: 14px; box-shadow: 0 10px 28px #17255420; }
 .elite-toast.Toastify__toast--success { border-left-color: #2563eb; }
 .elite-toast.Toastify__toast--error { border-left-color: #312e81; }
 .Toastify__progress-bar { background: linear-gradient(90deg, #1d4ed8, #60a5fa, #2563eb); }
@@ -815,7 +816,7 @@ body, .site-shell, .signin-page, .dashboard { background: #ffffff; color: #17255
 .booking-card.booking-cancelled { border-left-color: #64748b; }
 .booking-card.booking-rejected { border-left-color: #991b1b; }
 .booking-card.booking-completed { border-left-color: #9333ea; }
-.booking-datebox { width: 58px; height: 68px; gap: 1px; border-radius: 9px; color: #1d4ed8; background: #eff6ff; font-family: "DM Sans", sans-serif; }
+.booking-datebox { width: 58px; height: 68px; gap: 1px; border-radius: 9px; color: #1d4ed8; background: #eff6ff; font-family: var(--font-secondary); }
 .booking-datebox strong { font-family: var(--serif); font-size: 23px; line-height: 1; }
 .booking-datebox small { color: #334155; font-size: 11px; font-weight: 700; text-transform: uppercase; }
 .booking-datebox span { color: #64748b; font-size: 10px; }
