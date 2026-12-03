@@ -784,46 +784,100 @@ function PlatformSettingsSection({
   savingStatus = false,
   editable = false,
 }) {
+  const statusOptions = [
+    { value: "active", label: "Active", description: "The public site is available." },
+    { value: "maintenance", label: "Maintenance", description: "Show the notice over the site." },
+    { value: "inactive", label: "Inactive", description: "Show the unavailable page." },
+  ]
+
   return <div className="platform-settings-layout">
     <section className="panel platform-status-panel">
-      <div>
+      <div className="platform-status-heading">
         <div className="eyebrow">PUBLIC WEBSITE</div>
         <h2>Site status</h2>
         <p>Choose whether visitors see the live site, a maintenance notice, or the inactive page.</p>
       </div>
-      <label className="platform-status-control">Status
-        <select
-          aria-label="Platform site status"
-          value={setting?.status || "active"}
+      <div className="platform-status-options" role="group" aria-label="Choose public site status">
+        {statusOptions.map((option) => <button
+          className={`platform-status-option ${setting?.status === option.value ? "selected" : ""}`}
+          type="button"
+          key={option.value}
+          aria-pressed={setting?.status === option.value}
           disabled={!setting || savingStatus}
-          onChange={(event) => onStatusChange(event.target.value)}
+          onClick={() => onStatusChange(option.value)}
         >
-          <option value="active">Active</option>
-          <option value="maintenance">Maintenance</option>
-          <option value="inactive">Inactive</option>
-        </select>
-      </label>
+          <span className={`platform-status-indicator status-indicator-${option.value}`} aria-hidden="true" />
+          <span className="platform-status-option-copy"><strong>{option.label}</strong><small>{option.description}</small></span>
+          {setting?.status === option.value && <span className="platform-status-current">Current</span>}
+        </button>)}
+      </div>
       {!setting && <p className="platform-settings-hint">Create the site settings below before changing the status.</p>}
     </section>
     {editable ? <form className="dashboard-form-card platform-settings-form" onSubmit={onSubmit}>
       <div className="form-heading"><span>✳</span><div><h3>{setting ? "Update site content and appearance" : "Set up your site"}</h3><p>Changes are shown on the public landing page after saving.</p></div></div>
-      <div className="form-grid">
-        <label className="field-wide">Banner text<input name="banner_text" value={form.banner_text} onChange={onFormChange} required /></label>
-        <label className="field-wide">Hero section<textarea name="hero_section" rows="3" value={form.hero_section} onChange={onFormChange} required /></label>
-        <label className="field-wide">About us<textarea name="about_us" rows="4" value={form.about_us} onChange={onFormChange} required /></label>
-        <label>Primary color<input name="primary_color" type="color" value={form.primary_color} onChange={onFormChange} required /></label>
-        <label>Secondary color<input name="secondary_color" type="color" value={form.secondary_color} onChange={onFormChange} required /></label>
-        <label>Accent color<input name="accent_colors" type="color" value={form.accent_colors} onChange={onFormChange} required /></label>
-        <label>Button color<input name="button_color" type="color" value={form.button_color} onChange={onFormChange} /></label>
-        <label>Navigation bar color<input name="nav_bar_color" type="color" value={form.nav_bar_color} onChange={onFormChange} /></label>
-        <label>Headline text size<input name="headline_text_size" value={form.headline_text_size} onChange={onFormChange} placeholder="e.g. 48px" /></label>
-        <label>Primary text size<input name="primary_text_size" value={form.primary_text_size} onChange={onFormChange} placeholder="e.g. 16px" /></label>
+      <div className="settings-editor-grid">
+        <section className="settings-form-section">
+          <div className="settings-section-heading"><span>01</span><div><h4>Landing page content</h4><p>Set the messages visitors see first.</p></div></div>
+          <div className="form-grid">
+            <label className="field-wide">Banner text<input name="banner_text" value={form.banner_text} onChange={onFormChange} required /></label>
+            <label className="field-wide">Hero section<textarea name="hero_section" rows="3" value={form.hero_section} onChange={onFormChange} required /></label>
+            <label className="field-wide">About us<textarea name="about_us" rows="4" value={form.about_us} onChange={onFormChange} required /></label>
+          </div>
+        </section>
+        <section className="settings-form-section">
+          <div className="settings-section-heading"><span>02</span><div><h4>Brand colors</h4><p>Pick a swatch or enter a hex value.</p></div></div>
+          <div className="settings-color-grid">
+            <ColorField name="primary_color" label="Primary" value={form.primary_color} onChange={onFormChange} required />
+            <ColorField name="secondary_color" label="Secondary" value={form.secondary_color} onChange={onFormChange} required />
+            <ColorField name="accent_colors" label="Accent" value={form.accent_colors} onChange={onFormChange} required />
+            <ColorField name="button_color" label="Button" value={form.button_color} onChange={onFormChange} />
+            <ColorField name="nav_bar_color" label="Navigation bar" value={form.nav_bar_color} onChange={onFormChange} />
+          </div>
+        </section>
+        <section className="settings-form-section">
+          <div className="settings-section-heading"><span>03</span><div><h4>Typography</h4><p>Optional sizes; leave blank to use the site defaults.</p></div></div>
+          <div className="form-grid">
+            <label>Headline text size<input name="headline_text_size" value={form.headline_text_size} onChange={onFormChange} placeholder="e.g. 48px" /></label>
+            <label>Primary text size<input name="primary_text_size" value={form.primary_text_size} onChange={onFormChange} placeholder="e.g. 16px" /></label>
+          </div>
+        </section>
       </div>
       <div className="service-form-actions">
         <button className="button button-dark" disabled={saving}>{saving ? "Saving…" : setting ? "Save site settings" : "Create site settings"} <Icon name="arrow" /></button>
       </div>
     </form> : !setting ? <section className="panel platform-settings-empty"><EmptyState title="Site settings haven’t been created" text="Ask an owner to create the public website settings before changing its status." /></section> : null}
   </div>
+}
+
+function ColorField({ name, label, value, onChange, required = false }) {
+  const isHexColor = /^#[\da-f]{6}$/i.test(value)
+  const pickerValue = isHexColor ? value : "#ffffff"
+  const handleChange = (nextValue) => onChange({ target: { name, value: nextValue } })
+
+  return <label className="settings-color-field">
+    <span>{label}</span>
+    <span className="settings-color-control">
+      <input
+        className="settings-color-picker"
+        type="color"
+        value={pickerValue}
+        aria-label={`${label} color picker`}
+        onChange={(event) => handleChange(event.target.value)}
+      />
+      <input
+        className="settings-color-hex"
+        type="text"
+        value={value}
+        aria-label={`${label} hex value`}
+        pattern="#[0-9a-fA-F]{6}"
+        maxLength={7}
+        title="Enter a 6-digit hex color, such as #0c74eb."
+        placeholder="#000000"
+        onChange={(event) => handleChange(event.target.value)}
+        required={required}
+      />
+    </span>
+  </label>
 }
 
 function Overview({ role, users, packages, ushers, bookings, staffBookings, setActiveTab }) {
