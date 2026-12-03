@@ -758,9 +758,7 @@ function Dashboard({ role, session }) {
             form={settingsForm}
             onFormChange={updateSettingsForm}
             onSubmit={submitPlatformSettings}
-            onStatusChange={updatePlatformStatus}
             saving={savingSettings}
-            savingStatus={savingPlatformStatus}
             editable
           />}
           {activeTab === "platform-settings" && role === "admin" && <PlatformSettingsSection
@@ -791,7 +789,7 @@ function PlatformSettingsSection({
   ]
 
   return <div className="platform-settings-layout">
-    <section className="panel platform-status-panel">
+    {!editable && <section className="panel platform-status-panel">
       <div className="platform-status-heading">
         <div className="eyebrow">PUBLIC WEBSITE</div>
         <h2>Site status</h2>
@@ -812,7 +810,7 @@ function PlatformSettingsSection({
         </button>)}
       </div>
       {!setting && <p className="platform-settings-hint">Create the site settings below before changing the status.</p>}
-    </section>
+    </section>}
     {editable ? <form className="dashboard-form-card platform-settings-form" onSubmit={onSubmit}>
       <div className="form-heading"><span>✳</span><div><h3>{setting ? "Update site content and appearance" : "Set up your site"}</h3><p>Changes are shown on the public landing page after saving.</p></div></div>
       <div className="settings-editor-grid">
