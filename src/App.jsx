@@ -6,6 +6,26 @@ import api, { fetchList, getMessage } from "./api"
 const money = (value) => `KSh ${Number(value || 0).toLocaleString("en-KE")}`
 const displayDate = (value) =>
   value ? new Date(value).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" }) : "Date to be confirmed"
+const platformSettingsCacheKey = "elite-platform-settings"
+
+function readCachedPlatformSettings() {
+  try {
+    const cached = JSON.parse(window.localStorage.getItem(platformSettingsCacheKey) || "null")
+    return cached && typeof cached === "object" ? cached : null
+  } catch (error) {
+    console.warn("Could not read cached platform settings.", error)
+    return null
+  }
+}
+
+function cachePlatformSettings(settings) {
+  try {
+    if (settings) window.localStorage.setItem(platformSettingsCacheKey, JSON.stringify(settings))
+    else window.localStorage.removeItem(platformSettingsCacheKey)
+  } catch (error) {
+    console.warn("Could not save platform settings to local storage.", error)
+  }
+}
 
 function Brand({ inverse = false }) {
   return (
@@ -39,6 +59,7 @@ function LoadingMark({ label }) {
 }
 
 function Home() {
+  const [platformSettings, setPlatformSettings] = useState(readCachedPlatformSettings)
   const [packages, setPackages] = useState([])
   const [loadingPackages, setLoadingPackages] = useState(true)
   const [error, setError] = useState("")
@@ -51,6 +72,27 @@ function Home() {
   })
 
   useEffect(() => {
+    let active = true
+    api.get("/platform-setting")
+      .then(({ data }) => {
+        if (!active) return
+        const settings = data.data?.[0] || null
+        setPlatformSettings(settings)
+        cachePlatformSettings(settings)
+      })
+      .catch((requestError) => {
+        if (!active) return
+        if (requestError.response?.status === 404) {
+          setPlatformSettings(null)
+          cachePlatformSettings(null)
+        } else {
+          console.error("Could not fetch platform settings.", requestError)
+        }
+      })
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
     fetchList("/services")
       .then((items) => setPackages(items.filter((item) => item.is_active)))
       .catch((requestError) => setError(getMessage(requestError)))
@@ -58,6 +100,17 @@ function Home() {
   }, [])
 
   const chosenPackage = packages.find((item) => item.id === booking.package_id)
+  const themeStyle = platformSettings ? {
+    "--setting-primary": platformSettings.primary_color,
+    "--setting-secondary": platformSettings.secondary_color,
+    "--setting-accent": platformSettings.accent_colors,
+    "--setting-button": platformSettings.button_color || platformSettings.secondary_color,
+    "--setting-button-text": platformSettings.button_color ? platformSettings.accent_colors : "#ffffff",
+    "--setting-navbar": platformSettings.nav_bar_color || "transparent",
+    "--setting-nav-text": platformSettings.nav_bar_color ? "#ffffff" : "#172554",
+    "--setting-headline-size": platformSettings.headline_text_size || undefined,
+    "--setting-primary-text-size": platformSettings.primary_text_size || undefined,
+  } : undefined
   const updateBooking = (event) => setBooking({ ...booking, [event.target.name]: event.target.value })
   const submitBooking = async (event) => {
     event.preventDefault()
@@ -93,8 +146,10 @@ function Home() {
     }
   }
 
-  return (
-    <main className="site-shell">
+  if (platformSettings?.status === "inactive") return <SiteInactivePage />
+
+  return <>
+    <main className="site-shell" style={themeStyle}>
       <header className="site-header">
         <Brand />
         <nav className="site-nav" aria-label="Main navigation">
@@ -107,8 +162,8 @@ function Home() {
       <section className="hero">
         <div className="hero-copy">
           <div className="eyebrow"><span className="eyebrow-dot" /> KILIFI ROOTED. EVERYWHERE READY.</div>
-          <h1>Every guest<br />feels <em>welcome.</em></h1>
-          <p>Thoughtful, polished ushering for the moments that bring us together. From the coast to wherever your celebration takes you.</p>
+          <h1 className="hero-banner-text">{platformSettings?.banner_text || <>Every guest<br />feels <em>welcome.</em></>}</h1>
+          <p>{platformSettings?.hero_section || "Thoughtful, polished ushering for the moments that bring us together. From the coast to wherever your celebration takes you."}</p>
           <div className="hero-actions">
             <a className="button button-dark" href="#booking">Plan your event <Icon name="arrow" /></a>
             <a className="text-link" href="#services">Explore services <span>↓</span></a>
@@ -157,7 +212,7 @@ function Home() {
         <div className="story-copy">
           <div className="eyebrow">A LITTLE ABOUT US</div>
           <h2>Born in Kilifi.<br /><em>Here for every hello.</em></h2>
-          <p>Elite Ushers began with a simple belief: the first welcome sets the tone for everything that follows. We’re a Kilifi-born team growing our reach, while keeping the warmth and care that brought us here.</p>
+          <p>{platformSettings?.about_us || "Elite Ushers began with a simple belief: the first welcome sets the tone for everything that follows. We’re a Kilifi-born team growing our reach, while keeping the warmth and care that brought us here."}</p>
           <div className="story-signoff"><span>With warmth,</span><strong>The Elite Ushers team</strong></div>
         </div>
       </section>
@@ -202,6 +257,52 @@ function Home() {
         <div className="footer-bottom"><span>Made with care in Kilifi, Kenya</span><span>© {new Date().getFullYear()} Elite Ushers</span></div>
       </footer>
     </main>
+    {platformSettings?.status === "maintenance" && <MaintenanceOverlay style={themeStyle} />}
+  </>
+}
+
+function SiteInactivePage() {
+  return <main className="inactive-page">
+    <Brand />
+    <div className="inactive-art" aria-hidden="true">
+      <div className="inactive-sun"><span>EU</span></div>
+      <div className="inactive-board"><span /><span /><span /></div>
+      <div className="inactive-barrier"><i /><i /><i /><i /></div>
+    </div>
+    <p className="eyebrow">A LITTLE PAUSE</p>
+    <h1>This site is inactive</h1>
+    <p className="inactive-message">We’re not available right now. Please come back later.</p>
+  </main>
+}
+
+function MaintenanceOverlay({ style }) {
+  return <div className="maintenance-overlay" style={style}>
+    <section className="maintenance-dialog" role="dialog" aria-modal="true" aria-labelledby="maintenance-title">
+      <span className="maintenance-mark" aria-hidden="true">✳</span>
+      <p className="eyebrow">A SHORT PAUSE</p>
+      <h1 id="maintenance-title">This site is under maintenance</h1>
+      <p>We’re preparing to serve you better. Please check back soon.</p>
+      <Link className="button button-dark" to="/signin">Team sign in <Icon name="arrow" /></Link>
+    </section>
+  </div>
+}
+
+const defaultPlatformSettingsForm = {
+  banner_text: "Every guest feels welcome",
+  hero_section: "Thoughtful, polished ushering for the moments that bring us together. From the coast to wherever your celebration takes you.",
+  about_us: "Elite Ushers began with a simple belief: the first welcome sets the tone for everything that follows. We’re a Kilifi-born team growing our reach, while keeping the warmth and care that brought us here.",
+  primary_color: "#ffffff",
+  secondary_color: "#0c74eb",
+  accent_colors: "#220136",
+  button_color: "#f5e905",
+  nav_bar_color: "#0d0d0d",
+  headline_text_size: "",
+  primary_text_size: "",
+}
+
+function platformSettingsToForm(settings) {
+  return Object.fromEntries(
+    Object.keys(defaultPlatformSettingsForm).map((field) => [field, settings[field] || defaultPlatformSettingsForm[field]])
   )
 }
 
@@ -281,6 +382,7 @@ function Dashboard({ role, session }) {
   const [activeTab, setActiveTab] = useState("overview")
   const [users, setUsers] = useState([])
   const [packages, setPackages] = useState([])
+  const [platformSettings, setPlatformSettings] = useState(null)
   const [ushers, setUshers] = useState([])
   const [bookings, setBookings] = useState([])
   const [staffBookings, setStaffBookings] = useState([])
@@ -289,18 +391,21 @@ function Dashboard({ role, session }) {
   const [error, setError] = useState("")
   const [showForm, setShowForm] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [savingSettings, setSavingSettings] = useState(false)
+  const [savingPlatformStatus, setSavingPlatformStatus] = useState(false)
   const [serviceActivity, setServiceActivity] = useState("all")
   const [teamActivity, setTeamActivity] = useState("all")
   const [editingPackage, setEditingPackage] = useState(null)
   const [editingUser, setEditingUser] = useState(null)
   const [newUserRole, setNewUserRole] = useState("owner")
+  const [settingsForm, setSettingsForm] = useState(defaultPlatformSettingsForm)
   const [busyPackageId, setBusyPackageId] = useState("")
   const [busyUserId, setBusyUserId] = useState("")
   const [form, setForm] = useState({ first_name: "", last_name: "", email: "", phone: "", password: "", name: "", description: "", base_price: "" })
 
   const navItems = useMemo(() => {
-    if (role === "admin") return [{ id: "overview", label: "Overview", icon: "grid" }, { id: "team", label: "People", icon: "people" }]
-    if (role === "owner") return [{ id: "overview", label: "Overview", icon: "grid" }, { id: "bookings", label: "Bookings", icon: "calendar" }, { id: "services", label: "Services", icon: "sparkle" }, { id: "team", label: "Team", icon: "people" }]
+    if (role === "admin") return [{ id: "overview", label: "Overview", icon: "grid" }, { id: "team", label: "People", icon: "people" }, { id: "platform-settings", label: "Site status", icon: "grid" }]
+    if (role === "owner") return [{ id: "overview", label: "Overview", icon: "grid" }, { id: "bookings", label: "Bookings", icon: "calendar" }, { id: "services", label: "Services", icon: "sparkle" }, { id: "team", label: "Team", icon: "people" }, { id: "site-settings", label: "Site settings", icon: "grid" }]
     return [{ id: "overview", label: "Overview", icon: "grid" }, { id: "assignments", label: "My assignments", icon: "calendar" }]
   }, [role])
   const title = role === "admin" ? "Platform overview" : role === "owner" ? "Business overview" : "Your workspace"
@@ -309,19 +414,31 @@ function Dashboard({ role, session }) {
   const loadData = useCallback(async () => {
     try {
       if (role === "admin") {
-        const result = await fetchList("/auth/users")
-        setError("")
-        setUsers(result)
+        const [usersResult, settingsResult] = await Promise.allSettled([
+          fetchList("/auth/users"),
+          fetchList("/platform-setting"),
+        ])
+        const errors = []
+        if (usersResult.status === "fulfilled") setUsers(usersResult.value)
+        else errors.push(`People: ${getMessage(usersResult.reason)}`)
+        if (settingsResult.status === "fulfilled") {
+          const setting = settingsResult.value[0] || null
+          setPlatformSettings(setting)
+          if (setting) setSettingsForm(platformSettingsToForm(setting))
+        } else errors.push(`Site settings: ${getMessage(settingsResult.reason)}`)
+        setError(errors.join(" · "))
       } else if (role === "owner") {
         const statuses = ["pending", "under_review", "quoted", "confirmed", "cancelled", "rejected", "completed"]
         const loadTeam = ["overview", "bookings", "team"].includes(activeTab)
         const loadBookings = ["overview", "bookings"].includes(activeTab)
+        const loadPlatformSettings = activeTab === "site-settings"
         const requests = [
           fetchList(activeTab === "services" && serviceActivity !== "all" ? "/services/activity" : "/services",
             activeTab === "services" && serviceActivity !== "all" ? { params: { status: serviceActivity } } : undefined),
           loadTeam ? fetchList(activeTab === "team" && teamActivity !== "all" ? "/ushers/active" : "/ushers",
             activeTab === "team" && teamActivity !== "all" ? { params: { active: teamActivity } } : undefined) : Promise.resolve([]),
           ...(loadBookings ? statuses.map((status) => fetchList("/booking/status", { params: { status } })) : []),
+          ...(loadPlatformSettings ? [fetchList("/platform-setting")] : []),
         ]
         const [serviceResult, staffResult, ...bookingResults] = await Promise.allSettled(requests)
         const errors = []
@@ -335,13 +452,22 @@ function Dashboard({ role, session }) {
         } else {
           errors.push(`Team: ${getMessage(staffResult.reason)}`)
         }
-        const bookingLists = bookingResults.map((result, index) => {
+        const requestResults = loadPlatformSettings ? bookingResults.slice(0, -1) : bookingResults
+        const settingsResult = loadPlatformSettings ? bookingResults[bookingResults.length - 1] : null
+        const bookingLists = requestResults.map((result, index) => {
           if (result.status === "fulfilled") return result.value
           errors.push(`Bookings (${statuses[index]}): ${getMessage(result.reason)}`)
           return []
         })
         if (loadBookings) {
           setBookings([...new Map(bookingLists.flat().map((booking) => [booking.id, booking])).values()])
+        }
+        if (settingsResult?.status === "fulfilled") {
+          const setting = settingsResult.value[0] || null
+          setPlatformSettings(setting)
+          if (setting) setSettingsForm(platformSettingsToForm(setting))
+        } else if (settingsResult?.status === "rejected") {
+          errors.push(`Site settings: ${getMessage(settingsResult.reason)}`)
         }
         setError(errors.join(" · "))
       } else {
@@ -367,6 +493,40 @@ function Dashboard({ role, session }) {
     toast.success(message)
   }
   const updateForm = (event) => setForm((current) => ({ ...current, [event.target.name]: event.target.value }))
+  const updateSettingsForm = (event) => setSettingsForm((current) => ({ ...current, [event.target.name]: event.target.value }))
+  const submitPlatformSettings = async (event) => {
+    event.preventDefault()
+    setSavingSettings(true)
+    try {
+      const response = platformSettings
+        ? await api.put(`/platform-setting/${platformSettings.id}`, settingsForm)
+        : await api.post("/platform-setting", settingsForm)
+      const savedSettings = response.data.data
+      setPlatformSettings(savedSettings)
+      setSettingsForm(platformSettingsToForm(savedSettings))
+      cachePlatformSettings(savedSettings)
+      flash(platformSettings ? "Site settings updated." : "Site settings created.")
+    } catch (requestError) {
+      toast.error(getMessage(requestError))
+    } finally {
+      setSavingSettings(false)
+    }
+  }
+  const updatePlatformStatus = async (status) => {
+    if (!platformSettings || status === platformSettings.status) return
+    setSavingPlatformStatus(true)
+    try {
+      const response = await api.put(`/platform-setting/status/${platformSettings.id}`, { status })
+      const updatedSettings = response.data.data
+      setPlatformSettings(updatedSettings)
+      cachePlatformSettings(updatedSettings)
+      flash(`Site status changed to ${status}.`)
+    } catch (requestError) {
+      toast.error(getMessage(requestError))
+    } finally {
+      setSavingPlatformStatus(false)
+    }
+  }
   const logout = () => {
     sessionStorage.removeItem("elite-token")
     navigate("/signin", { replace: true })
@@ -593,9 +753,76 @@ function Dashboard({ role, session }) {
           />}
           {activeTab === "bookings" && <BookingsSection bookings={bookings} ushers={ushers} packages={packages} onStatus={updateBookingStatus} onReload={loadData} onNotice={flash} onError={(message) => toast.error(message)} onFilter={filterBookings} />}
           {activeTab === "assignments" && <AssignmentsSection bookings={staffBookings} usher={usher} />}
+          {activeTab === "site-settings" && role === "owner" && <PlatformSettingsSection
+            setting={platformSettings}
+            form={settingsForm}
+            onFormChange={updateSettingsForm}
+            onSubmit={submitPlatformSettings}
+            onStatusChange={updatePlatformStatus}
+            saving={savingSettings}
+            savingStatus={savingPlatformStatus}
+            editable
+          />}
+          {activeTab === "platform-settings" && role === "admin" && <PlatformSettingsSection
+            setting={platformSettings}
+            onStatusChange={updatePlatformStatus}
+            savingStatus={savingPlatformStatus}
+          />}
         </>}
       </section>
     </main>
+  </div>
+}
+
+function PlatformSettingsSection({
+  setting,
+  form = defaultPlatformSettingsForm,
+  onFormChange,
+  onSubmit,
+  onStatusChange,
+  saving = false,
+  savingStatus = false,
+  editable = false,
+}) {
+  return <div className="platform-settings-layout">
+    <section className="panel platform-status-panel">
+      <div>
+        <div className="eyebrow">PUBLIC WEBSITE</div>
+        <h2>Site status</h2>
+        <p>Choose whether visitors see the live site, a maintenance notice, or the inactive page.</p>
+      </div>
+      <label className="platform-status-control">Status
+        <select
+          aria-label="Platform site status"
+          value={setting?.status || "active"}
+          disabled={!setting || savingStatus}
+          onChange={(event) => onStatusChange(event.target.value)}
+        >
+          <option value="active">Active</option>
+          <option value="maintenance">Maintenance</option>
+          <option value="inactive">Inactive</option>
+        </select>
+      </label>
+      {!setting && <p className="platform-settings-hint">Create the site settings below before changing the status.</p>}
+    </section>
+    {editable ? <form className="dashboard-form-card platform-settings-form" onSubmit={onSubmit}>
+      <div className="form-heading"><span>✳</span><div><h3>{setting ? "Update site content and appearance" : "Set up your site"}</h3><p>Changes are shown on the public landing page after saving.</p></div></div>
+      <div className="form-grid">
+        <label className="field-wide">Banner text<input name="banner_text" value={form.banner_text} onChange={onFormChange} required /></label>
+        <label className="field-wide">Hero section<textarea name="hero_section" rows="3" value={form.hero_section} onChange={onFormChange} required /></label>
+        <label className="field-wide">About us<textarea name="about_us" rows="4" value={form.about_us} onChange={onFormChange} required /></label>
+        <label>Primary color<input name="primary_color" type="color" value={form.primary_color} onChange={onFormChange} required /></label>
+        <label>Secondary color<input name="secondary_color" type="color" value={form.secondary_color} onChange={onFormChange} required /></label>
+        <label>Accent color<input name="accent_colors" type="color" value={form.accent_colors} onChange={onFormChange} required /></label>
+        <label>Button color<input name="button_color" type="color" value={form.button_color} onChange={onFormChange} /></label>
+        <label>Navigation bar color<input name="nav_bar_color" type="color" value={form.nav_bar_color} onChange={onFormChange} /></label>
+        <label>Headline text size<input name="headline_text_size" value={form.headline_text_size} onChange={onFormChange} placeholder="e.g. 48px" /></label>
+        <label>Primary text size<input name="primary_text_size" value={form.primary_text_size} onChange={onFormChange} placeholder="e.g. 16px" /></label>
+      </div>
+      <div className="service-form-actions">
+        <button className="button button-dark" disabled={saving}>{saving ? "Saving…" : setting ? "Save site settings" : "Create site settings"} <Icon name="arrow" /></button>
+      </div>
+    </form> : !setting ? <section className="panel platform-settings-empty"><EmptyState title="Site settings haven’t been created" text="Ask an owner to create the public website settings before changing its status." /></section> : null}
   </div>
 }
 

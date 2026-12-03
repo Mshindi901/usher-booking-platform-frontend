@@ -428,6 +428,66 @@ body, .site-shell, .signin-page, .dashboard { background: #ffffff; color: #17255
 .hero-art { background: #e0f2fe; }
 .hero-art::before { background: #dbeafe; }
 .hero-art::after { background: #bfdbfe; }
+
+.site-shell { background: var(--setting-primary, #fff); color: var(--setting-accent, #172554); }
+.site-header { background: var(--setting-navbar, transparent); }
+.site-header .brand-name, .site-header .site-nav, .site-header .site-nav > a:not(.nav-login), .site-header .nav-login { color: var(--setting-nav-text, #1d4ed8); }
+.site-header .brand-mark { border-color: var(--setting-nav-text, #60a5fa); }
+.site-shell .hero h1, .site-shell .section-heading h2, .site-shell .story-copy h2, .site-shell .booking-intro h2 { color: var(--setting-secondary, #172554); }
+.site-shell .hero h1 em, .site-shell .section-heading h2 em, .site-shell .story-copy h2 em, .site-shell .booking-intro h2 em { color: var(--setting-accent, #2563eb); }
+.site-shell .button-dark { color: var(--setting-button-text, #fff); background: var(--setting-button, #2563eb); }
+.site-shell .button-dark:hover { filter: brightness(.92); background: var(--setting-button, #2563eb); }
+.site-shell .nav-login, .site-shell .service-bottom a, .site-shell .text-link span { color: var(--setting-secondary, #2563eb); }
+.site-shell .eyebrow-dot { background: var(--setting-accent, #312e81); }
+.site-shell .hero h1 { font-size: var(--setting-headline-size, clamp(52px, 6vw, 75px)); }
+.site-shell .hero-banner-text { font-family: "Playfair Display", Georgia, serif; }
+.site-shell .hero-copy > p { font-size: var(--setting-primary-text-size, 14px); }
+
+.inactive-page { min-height: 100vh; padding: 28px 7vw 70px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #fff; color: #172554; text-align: center; }
+.inactive-page > .brand { position: absolute; top: 28px; left: 7vw; }
+.inactive-art { position: relative; width: min(100%, 340px); height: 245px; margin: 20px 0 15px; }
+.inactive-sun { position: absolute; inset: 11px 43px 16px; display: grid; place-items: center; border-radius: 50%; background: #eff8ff; }
+.inactive-sun span { width: 90px; height: 90px; display: grid; place-items: center; border: 2px solid #0c74eb; border-radius: 50%; color: #0c74eb; font-family: var(--serif); font-size: 30px; letter-spacing: -5px; padding-right: 5px; }
+.inactive-board { position: absolute; top: 45px; left: 50%; width: 125px; height: 106px; border: 8px solid #64748b; border-radius: 5px; background: #dbeafe; transform: translateX(-50%); }
+.inactive-board span { position: absolute; width: 28px; height: 28px; border: 6px solid #475569; border-radius: 50%; }
+.inactive-board span:first-child { top: 20px; left: 24px; }
+.inactive-board span:nth-child(2) { top: 38px; left: 62px; }
+.inactive-board span:last-child { top: -40px; left: 48px; width: 0; height: 0; border: 0; border-left: 2px solid #6b21a8; border-radius: 0; }
+.inactive-barrier { position: absolute; bottom: 29px; left: 50%; width: 158px; height: 29px; display: flex; overflow: hidden; border: 3px solid #1e293b; background: repeating-linear-gradient(120deg, #facc15 0 13px, #1e293b 13px 22px); transform: translateX(-50%); }
+.inactive-barrier i { width: 2px; height: 47px; margin: 22px 0 0 13px; background: #94a3b8; }
+.inactive-page .eyebrow { color: #6b21a8; }
+.inactive-page h1 { margin: 13px 0 8px; color: #171717; font-family: var(--serif); font-size: clamp(30px, 5vw, 44px); font-weight: 600; }
+.inactive-message { margin: 0; color: #64748b; font-size: 14px; }
+
+.maintenance-overlay { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; padding: 24px; background: rgba(15, 23, 42, .58); backdrop-filter: blur(2px); }
+.maintenance-dialog { width: min(100%, 570px); padding: 46px 38px; border-radius: 8px; background: #fff; box-shadow: 0 24px 80px #0f172a40; text-align: center; }
+.maintenance-mark { width: 54px; height: 54px; display: grid; place-items: center; margin: 0 auto 18px; border-radius: 50%; color: var(--setting-secondary, #0c74eb); background: #eff8ff; font-size: 31px; }
+.maintenance-dialog .eyebrow { color: var(--setting-secondary, #0c74eb); }
+.maintenance-dialog h1 { max-width: 430px; margin: 12px auto; color: #075985; font-size: clamp(26px, 5vw, 36px); line-height: 1.2; }
+.maintenance-dialog > p:not(.eyebrow) { margin: 0 auto 25px; color: #64748b; font-size: 14px; line-height: 1.7; }
+.maintenance-dialog .button { min-height: 42px; }
+
+.platform-settings-layout { display: grid; gap: 16px; }
+.platform-status-panel { padding: 22px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.platform-status-panel h2 { margin: 7px 0 5px; color: #304139; font-family: var(--serif); font-size: 21px; font-weight: 500; }
+.platform-status-panel > div > p { max-width: 490px; margin: 0; color: #858f87; font-size: 10px; line-height: 1.6; }
+.platform-status-control { min-width: 190px; display: flex; flex-direction: column; gap: 7px; color: #59665f; font-size: 10px; font-weight: 600; }
+.platform-status-control select { min-height: 39px; border: 1px solid #e4e6df; border-radius: 2px; padding: 8px 10px; color: #283a33; background: #fff; font-size: 11px; }
+.platform-status-control select:focus { outline: 2px solid #e6eee6; border-color: #79947e; }
+.platform-status-control select:disabled { cursor: not-allowed; opacity: .6; }
+.platform-settings-hint { margin: 0; color: #98713c; font-size: 10px; }
+.platform-settings-form .form-grid input[type="color"] { min-height: 42px; padding: 4px; cursor: pointer; }
+.platform-settings-empty { padding: 8px 18px; }
+.platform-settings-empty .empty-state { min-height: 160px; }
+
+@media (max-width: 700px) {
+  .inactive-page { padding: 80px 7vw 45px; }
+  .inactive-page > .brand { top: 20px; left: 6vw; }
+  .inactive-art { height: 220px; }
+  .maintenance-dialog { padding: 38px 23px; }
+  .platform-status-panel { align-items: stretch; flex-direction: column; gap: 18px; padding: 17px; }
+  .platform-status-control { min-width: 0; }
+}
 .art-sun { background: #93c5fd; }
 .art-palm i { background: #3b82f6; }
 .art-palm i:nth-child(2) { background: #60a5fa; }
